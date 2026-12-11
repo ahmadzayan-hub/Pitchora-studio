@@ -1,14 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useI18n, useT } from "@/lib/i18n/I18nProvider";
 import {
   labelFor,
   listFor,
-  loadPreferred,
   savePreferred,
   type VoiceLocale
 } from "@/lib/voice-locales";
+import { usePreferredVoice, useSmartSubmit } from "@/lib/voice-preferences";
 
 interface SpeechRecognitionLike {
   lang: string;
@@ -59,7 +59,6 @@ interface Props {
 
 const SILENCE_THRESHOLD = 0.04;     // RMS below this counts as silence
 const SILENCE_HOLD_MS  = 2500;      // need this much continuous silence
-const SMART_SUBMIT_KEY = "po_smart_submit_v1";
 
 // If the recogniser captures audio but produces zero transcripts for this
 // long, fall back to en-US once (most universally supported STT language)
@@ -99,9 +98,16 @@ export default function VoiceInput({ onTranscript, onAutoSubmit, onTypeInstead, 
   const [errorDetail, setErrorDetail] = useState<string | null>(null);
   const [elapsed, setElapsed] = useState(0);
   const [level, setLevel] = useState(0);              // 0..1 audio RMS
-  const [voiceLocale, setVoiceLocale] = useState<VoiceLocale | null>(null);
+  // Browser-only preferences are read with useSyncExternalStore so the server
+  // and the first client render agree, with no setState inside an effect.
+  const voiceLocale = usePreferredVoice(locale);
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [smartSubmit, setSmartSubmit] = useState(false);
+  const [smartSubmit, setSmartSubmit] = useSmartSubmit();
+  const speechSupported = useSyncExternalStore(
+    () => () => {},
+    () => Boolean(window.SpeechRecognition ?? window.webkitSpeechRecognition),
+    () => true
+  );
   // What the recogniser is hearing *right now* — shown so the user has
   // immediate proof that speech is being captured. Cleared on stop / on the
   // next interim chunk.
@@ -136,25 +142,6 @@ export default function VoiceInput({ onTranscript, onAutoSubmit, onTypeInstead, 
   const audioSeenRef = useRef<boolean>(false);
   const fallbackTriedRef = useRef<boolean>(false);
   const [stuck, setStuck] = useState(false);
-
-  useEffect(() => {
-    setVoiceLocale(loadPreferred(locale));
-  }, [locale]);
-
-  // Restore smart-submit preference
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    try {
-      setSmartSubmit(window.localStorage.getItem(SMART_SUBMIT_KEY) === "1");
-    } catch { /* ignore */ }
-  }, []);
-
-  // Detect browser support once
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const Ctor = window.SpeechRecognition ?? window.webkitSpeechRecognition;
-    if (!Ctor) setStatus("unsupported");
-  }, []);
 
   // Cleanup on unmount
   useEffect(() => {
@@ -421,18 +408,15 @@ export default function VoiceInput({ onTranscript, onAutoSubmit, onTypeInstead, 
   }
 
   function pickLocale(v: VoiceLocale) {
-    setVoiceLocale(v);
     savePreferred(locale, v);
     setPickerOpen(false);
   }
 
   function toggleSmartSubmit() {
-    const next = !smartSubmit;
-    setSmartSubmit(next);
-    try { window.localStorage.setItem(SMART_SUBMIT_KEY, next ? "1" : "0"); } catch { /* ignore */ }
+    setSmartSubmit(!smartSubmit);
   }
 
-  if (status === "unsupported") {
+  if (status === "unsupported" || !speechSupported) {
     return (
       <span className={`text-xs text-slate-500 ${className ?? ""}`} title={t("voice.unsupported")}>
         🎤 —

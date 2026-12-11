@@ -42,6 +42,12 @@ export function Wizard() {
   const [duration, setDuration] = useState(20);
 
   // Prefill the brief from the landing-page composer (?prompt=&slides=&template=).
+  //
+  // A one-shot seed of editable state from the URL. It runs after hydration on
+  // purpose: the tagline it writes depends on the language the provider resolves
+  // once browser storage is readable, which a state initialiser (run during
+  // hydration) would not see. So the setState calls below are deliberate.
+  /* eslint-disable react-hooks/set-state-in-effect, react-hooks/immutability */
   // Only runs once, on first mount, so the user's edits aren't clobbered.
   useEffect(() => {
     const promptParam = searchParams?.get("prompt");
@@ -80,6 +86,7 @@ export function Wizard() {
     if (stepParam === "sources") setStep(2);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  /* eslint-enable react-hooks/set-state-in-effect, react-hooks/immutability */
 
   const [createdId, setCreatedId] = useState<string | null>(null);
   const [createdProject, setCreatedProject] = useState<any>(null);

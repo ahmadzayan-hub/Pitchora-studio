@@ -6,6 +6,9 @@
  * in `localStorage` with a hard cap so it can't grow unboundedly.
  */
 
+import { useMemo } from "react";
+import { notifyClientStore, useLocalStorageItem } from "@/lib/client-store";
+
 const KEY = "po_history_v1";
 const MAX_ENTRIES = 20;
 
@@ -33,12 +36,8 @@ function safeStorage(): Storage | null {
   }
 }
 
-export function loadHistory(): LocalHistoryEntry[] {
-  const s = safeStorage();
-  if (!s) return [];
+function parseHistory(raw: string): LocalHistoryEntry[] {
   try {
-    const raw = s.getItem(KEY);
-    if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
     return parsed.filter(
@@ -48,6 +47,29 @@ export function loadHistory(): LocalHistoryEntry[] {
   } catch {
     return [];
   }
+}
+
+export function loadHistory(): LocalHistoryEntry[] {
+  const s = safeStorage();
+  if (!s) return [];
+  try {
+    const raw = s.getItem(KEY);
+    return raw ? parseHistory(raw) : [];
+  } catch {
+    return [];
+  }
+}
+
+const NO_HISTORY: LocalHistoryEntry[] = [];
+
+/**
+ * The saved history as React state that follows localStorage. Empty on the server
+ * and during hydration, then the stored list; it updates whenever a writer below
+ * runs in this tab (or another tab changes the key).
+ */
+export function useLocalHistory(): LocalHistoryEntry[] {
+  const raw = useLocalStorageItem(KEY, null);
+  return useMemo(() => (raw ? parseHistory(raw) : NO_HISTORY), [raw]);
 }
 
 export function saveHistoryEntry(entry: Omit<LocalHistoryEntry, "id" | "ts">): LocalHistoryEntry {
@@ -60,7 +82,7 @@ export function saveHistoryEntry(entry: Omit<LocalHistoryEntry, "id" | "ts">): L
   if (!s) return stamped;
   const next = [stamped, ...loadHistory()].slice(0, MAX_ENTRIES);
   try {
-    s.setItem(KEY, JSON.stringify(next));
+    s.setItem(KEY, JSON.stringify(next)); notifyClientStore();
   } catch {
     /* quota or private mode — ignore */
   }
@@ -69,7 +91,7 @@ export function saveHistoryEntry(entry: Omit<LocalHistoryEntry, "id" | "ts">): L
 
 export function clearHistory() {
   const s = safeStorage();
-  if (s) s.removeItem(KEY);
+  if (s) { s.removeItem(KEY); notifyClientStore(); }
 }
 
 export function removeHistoryEntry(id: string) {
@@ -77,7 +99,7 @@ export function removeHistoryEntry(id: string) {
   if (!s) return;
   const next = loadHistory().filter((e) => e.id !== id);
   try {
-    s.setItem(KEY, JSON.stringify(next));
+    s.setItem(KEY, JSON.stringify(next)); notifyClientStore();
   } catch {
     /* ignore */
   }
@@ -97,7 +119,7 @@ export function toggleBookmark(id: string): boolean {
     i === idx ? { ...e, bookmarked: !e.bookmarked } : e
   );
   if (s) {
-    try { s.setItem(KEY, JSON.stringify(next)); } catch { /* ignore */ }
+    try { s.setItem(KEY, JSON.stringify(next)); notifyClientStore(); } catch { /* ignore */ }
   }
   return !list[idx].bookmarked;
 }
@@ -107,5 +129,5 @@ export function clearUnstarred() {
   const s = safeStorage();
   if (!s) return;
   const next = loadHistory().filter((e) => e.bookmarked);
-  try { s.setItem(KEY, JSON.stringify(next)); } catch { /* ignore */ }
+  try { s.setItem(KEY, JSON.stringify(next)); notifyClientStore(); } catch { /* ignore */ }
 }

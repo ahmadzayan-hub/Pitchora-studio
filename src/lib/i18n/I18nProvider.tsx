@@ -1,6 +1,7 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo } from "react";
+import { notifyClientStore, useStoreSnapshot } from "@/lib/client-store";
 import { dict, LOCALES, RTL_LOCALES, type Locale } from "./dictionaries";
 
 interface I18nState {
@@ -20,8 +21,12 @@ function readInitialLocale(): Locale {
     .find((p) => p.startsWith(`${COOKIE}=`))
     ?.split("=")[1];
   if (fromCookie && (LOCALES as string[]).includes(fromCookie)) return fromCookie as Locale;
-  const fromStorage = localStorage.getItem(COOKIE);
-  if (fromStorage && (LOCALES as string[]).includes(fromStorage)) return fromStorage as Locale;
+  try {
+    const fromStorage = localStorage.getItem(COOKIE);
+    if (fromStorage && (LOCALES as string[]).includes(fromStorage)) return fromStorage as Locale;
+  } catch {
+    /* storage unavailable: fall through to the browser language */
+  }
   // Browser language fallback
   const nav = navigator.language || "en";
   if (nav.toLowerCase().startsWith("ar")) return "ar";
@@ -29,20 +34,25 @@ function readInitialLocale(): Locale {
 }
 
 export function I18nProvider({ children }: { children: React.ReactNode }) {
-  const [locale, setLocaleState] = useState<Locale>("en");
+  // The locale lives in the cookie / storage / browser language, none of which
+  // the server can see. It renders "en" on the server and during hydration, then
+  // switches to the detected value without an extra setState-in-effect pass.
+  const locale = useStoreSnapshot<Locale>(readInitialLocale, () => "en");
 
-  // hydrate from storage/cookie/browser on mount
+  // Keep <html dir lang> in step with the locale (a DOM side effect, no state).
   useEffect(() => {
-    const initial = readInitialLocale();
-    setLocaleState(initial);
-    applyDirection(initial);
-  }, []);
+    applyDirection(locale);
+  }, [locale]);
 
   const setLocale = useCallback((l: Locale) => {
-    setLocaleState(l);
     document.cookie = `${COOKIE}=${l};path=/;max-age=31536000;SameSite=Lax`;
-    localStorage.setItem(COOKIE, l);
+    try {
+      localStorage.setItem(COOKIE, l);
+    } catch {
+      /* the cookie still carries the choice */
+    }
     applyDirection(l);
+    notifyClientStore();
   }, []);
 
   const t = useCallback(

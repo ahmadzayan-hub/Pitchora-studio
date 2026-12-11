@@ -1,6 +1,7 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, type ReactNode } from "react";
+import { notifyClientStore, useStoreSnapshot } from "@/lib/client-store";
 import { TRANSLATIONS, type Lang, type TKey } from "./translations";
 
 type Ctx = {
@@ -16,15 +17,18 @@ const I18nCtx = createContext<Ctx | null>(null);
 const STORAGE_KEY = "pq_lang";
 
 export function I18nProvider({ children, initial = "en" }: { children: ReactNode; initial?: Lang }) {
-  const [lang, setLangState] = useState<Lang>(initial);
-
-  // Hydrate from localStorage once on mount.
-  useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem(STORAGE_KEY);
-      if (saved === "en" || saved === "ar") setLangState(saved);
-    } catch {}
-  }, []);
+  // The saved language is browser-only. The server and the first client render use
+  // `initial`; after hydration the stored value wins, with no setState-in-effect pass.
+  const lang = useStoreSnapshot<Lang>(
+    () => {
+      try {
+        const saved = window.localStorage.getItem(STORAGE_KEY);
+        if (saved === "en" || saved === "ar") return saved;
+      } catch {}
+      return initial;
+    },
+    () => initial
+  );
 
   // Sync html dir + lang attributes whenever language changes.
   useEffect(() => {
@@ -34,8 +38,8 @@ export function I18nProvider({ children, initial = "en" }: { children: ReactNode
   }, [lang]);
 
   const setLang = useCallback((l: Lang) => {
-    setLangState(l);
     try { window.localStorage.setItem(STORAGE_KEY, l); } catch {}
+    notifyClientStore();
   }, []);
 
   const toggleLang = useCallback(() => setLang(lang === "en" ? "ar" : "en"), [lang, setLang]);

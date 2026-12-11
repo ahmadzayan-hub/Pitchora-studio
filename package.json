@@ -50,9 +50,6 @@
     "vitest": "^2.1.2"
   },
   "overrides": {
-    "next": {
-      "postcss": "8.5.26"
-    },
     "pptxgenjs": {
       "image-size": "2.0.4"
     },

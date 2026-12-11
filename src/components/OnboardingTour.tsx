@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { setLocalStorageItem, useLocalStorageItem } from "@/lib/client-store";
 import { useT } from "@/lib/i18n/I18nProvider";
 
 const KEY = "po_onboarding_v1";
@@ -15,21 +16,16 @@ const KEY = "po_onboarding_v1";
 export default function OnboardingTour() {
   const t = useT();
   const [step, setStep] = useState(0);
-  const [open, setOpen] = useState(false);
-
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    try {
-      const seen = window.localStorage.getItem(KEY);
-      if (!seen) setOpen(true);
-    } catch {
-      /* ignore */
-    }
-  }, []);
+  // Closed on the server and during hydration, and when storage is unavailable
+  // (so a returning user is never shown the tour by mistake). `closed` covers a
+  // failed write within this visit.
+  const seen = useLocalStorageItem(KEY, "1", "1");
+  const [closed, setClosed] = useState(false);
+  const open = !seen && !closed;
 
   function dismiss() {
-    setOpen(false);
-    try { window.localStorage.setItem(KEY, "1"); } catch { /* ignore */ }
+    setClosed(true);
+    setLocalStorageItem(KEY, "1");
   }
 
   if (!open) return null;

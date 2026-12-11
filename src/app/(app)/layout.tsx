@@ -1,5 +1,6 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState } from "react";
+import { useIsClient } from "@/lib/client-store";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { AppHeader } from "@/components/layout/AppHeader";
 import { ToastProvider } from "@/components/ui/Toast";
@@ -7,9 +8,7 @@ import type { ReactNode } from "react";
 
 export default function AppLayout({ children }: { children: ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => { setMounted(true); }, []);
+  const mounted = useIsClient(); // false on the server and during hydration, then true
 
   return (
     <ToastProvider>
