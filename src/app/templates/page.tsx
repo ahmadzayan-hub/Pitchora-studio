@@ -1,5 +1,6 @@
 "use client";
 
+import { hardNavigate } from "@/lib/client-store";
 import { useEffect, useMemo, useState } from "react";
 import { useI18n, useT } from "@/lib/i18n/I18nProvider";
 import { safeFetch } from "@/lib/safe-fetch";
@@ -53,8 +54,7 @@ export default function TemplatesPage() {
     const text = locale === "ar" ? b.starter_ar : b.starter_en;
     sessionStorage.setItem("po_starter", JSON.stringify({ text, model: b.target_model }));
     // Intentional full navigation: the starter text is handed over via sessionStorage.
-    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-    location.href = "/workspace";
+    hardNavigate("/workspace");
   }
 
   return (

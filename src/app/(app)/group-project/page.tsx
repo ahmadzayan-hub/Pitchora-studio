@@ -94,7 +94,9 @@ export default function GroupProjectPage() {
   const totalTasks = tasks.length;
   const doneTasks = tasks.filter(t => t.status === "done").length;
   const progress = Math.round((doneTasks / totalTasks) * 100);
-  const daysLeft = Math.ceil((new Date(DEMO_PROJECT.due_date).getTime() - Date.now()) / 86400000);
+  // The clock is read once, in a state initialiser, instead of on every render.
+  const [now] = useState(() => Date.now());
+  const daysLeft = Math.ceil((new Date(DEMO_PROJECT.due_date).getTime() - now) / 86400000);
 
   function addTask(e: React.FormEvent) {
     e.preventDefault();

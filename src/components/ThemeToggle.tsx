@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
+import { setLocalStorageItem, useIsClient, useStoreSnapshot } from "@/lib/client-store";
 import { useT } from "@/lib/i18n/I18nProvider";
 
 type Theme = "light" | "dark" | "system";
@@ -15,8 +16,12 @@ function applyTheme(theme: Theme) {
   root.classList.toggle("dark", wantDark);
 }
 
+// Survives a failed localStorage write (private mode) for the rest of the visit.
+let sessionTheme: Theme | null = null;
+
 function readInitial(): Theme {
   if (typeof window === "undefined") return "system";
+  if (sessionTheme) return sessionTheme;
   try {
     const v = window.localStorage.getItem(KEY) as Theme | null;
     if (v === "light" || v === "dark" || v === "system") return v;
@@ -33,14 +38,14 @@ function readInitial(): Theme {
  */
 export default function ThemeToggle() {
   const t = useT();
-  const [theme, setTheme] = useState<Theme>("system");
-  const [mounted, setMounted] = useState(false);
+  // The stored theme is browser-only: "system" on the server and during
+  // hydration, then the stored value. `mounted` is false until hydration is done.
+  const theme = useStoreSnapshot<Theme>(readInitial, () => "system");
+  const mounted = useIsClient();
 
   useEffect(() => {
-    const initial = readInitial();
-    setTheme(initial);
-    applyTheme(initial);
-    setMounted(true);
+    if (!mounted) return;
+    applyTheme(theme);
 
     // Track OS preference while in "system" mode
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
@@ -53,12 +58,12 @@ export default function ThemeToggle() {
       if (mq.removeEventListener) mq.removeEventListener("change", onChange);
       else mq.removeListener(onChange);
     };
-  }, []);
+  }, [mounted, theme]);
 
   function pick(next: Theme) {
-    setTheme(next);
-    try { window.localStorage.setItem(KEY, next); } catch { /* ignore */ }
-    applyTheme(next);
+    sessionTheme = next;
+    applyTheme(next);                 // update the <html> class first: other components read it
+    setLocalStorageItem(KEY, next);   // then notify subscribers
   }
 
   if (!mounted) {

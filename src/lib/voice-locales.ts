@@ -11,6 +11,8 @@
  * closest to their speech.
  */
 
+import { setLocalStorageItem } from "@/lib/client-store";
+
 export interface VoiceLocale {
   code: string;
   flag: string;
@@ -70,14 +72,15 @@ export function loadPreferred(uiLocale: "en" | "ar"): VoiceLocale {
   }
 }
 
+/** The localStorage key that holds the preferred voice for a UI locale. */
+export function preferredStorageKey(uiLocale: "en" | "ar"): string {
+  return uiLocale === "ar" ? KEY_AR : KEY_EN;
+}
+
 export function savePreferred(uiLocale: "en" | "ar", v: VoiceLocale): void {
   if (typeof window === "undefined") return;
-  try {
-    const key = uiLocale === "ar" ? KEY_AR : KEY_EN;
-    window.localStorage.setItem(key, v.code);
-  } catch {
-    /* ignore */
-  }
+  // setLocalStorageItem also notifies subscribed components in this tab.
+  setLocalStorageItem(preferredStorageKey(uiLocale), v.code);
 }
 
 export function labelFor(v: VoiceLocale, uiLocale: "en" | "ar"): string {

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
+import { setLocalStorageItem, useIsClient, useStoreSnapshot } from "@/lib/client-store";
 
 /**
  * ThemeToggle — flips the Pitchora UI between dark (default) and light
@@ -12,8 +13,12 @@ const STORAGE_KEY = "pq-theme";
 
 type Theme = "dark" | "light";
 
+// Survives a failed localStorage write (private mode) for the rest of the visit.
+let sessionTheme: Theme | null = null;
+
 function readInitial(): Theme {
   if (typeof window === "undefined") return "dark";
+  if (sessionTheme) return sessionTheme;
   try {
     const v = localStorage.getItem(STORAGE_KEY);
     if (v === "light" || v === "dark") return v;
@@ -24,32 +29,27 @@ function readInitial(): Theme {
 }
 
 export function ThemeToggle() {
-  const [theme, setTheme] = useState<Theme>("dark");
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    const initial = readInitial();
-    setTheme(initial);
-    setMounted(true);
-  }, []);
+  // "dark" on the server and during hydration, then the stored theme.
+  const theme = useStoreSnapshot<Theme>(readInitial, () => "dark");
+  const mounted = useIsClient();
 
   useEffect(() => {
     if (!mounted) return;
     const root = document.querySelector("[data-pq]") as HTMLElement | null;
     if (root) root.setAttribute("data-pq-theme", theme);
-    try {
-      localStorage.setItem(STORAGE_KEY, theme);
-    } catch {
-      /* ignore */
-    }
   }, [theme, mounted]);
+
+  function pick(value: Theme) {
+    sessionTheme = value;
+    setLocalStorageItem(STORAGE_KEY, value);
+  }
 
   const next: Theme = theme === "dark" ? "light" : "dark";
 
   return (
     <button
       type="button"
-      onClick={() => setTheme(next)}
+      onClick={() => pick(next)}
       className="pq-theme-toggle"
       aria-label={`Switch to ${next} mode`}
       title={`Switch to ${next} mode`}

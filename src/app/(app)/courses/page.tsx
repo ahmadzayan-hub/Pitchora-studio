@@ -35,7 +35,11 @@ export default function CoursesPage() {
     setLoading(false);
   }
 
-  useEffect(() => { loadCourses(); }, []);
+  // First load is deferred one tick so no state is set synchronously in the effect body.
+  useEffect(() => {
+    const id = setTimeout(loadCourses, 0);
+    return () => clearTimeout(id);
+  }, []);
 
   async function handleSave(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -79,7 +83,9 @@ export default function CoursesPage() {
     return matchSearch && matchFilter;
   });
 
-  const CourseForm = ({ course }: { course?: Course | null }) => (
+  // A render helper, not a component: a component declared here would be a new type on every
+  // render and remount the form, wiping what the user has typed.
+  const renderCourseForm = (course?: Course | null) => (
     <form onSubmit={handleSave} className="space-y-4">
       <div className="grid grid-cols-2 gap-4">
         <div className="col-span-2">
@@ -222,12 +228,12 @@ export default function CoursesPage() {
 
       {/* Add modal */}
       <Modal open={addOpen} onClose={() => setAddOpen(false)} title={t("courses.add")}>
-        <CourseForm />
+        {renderCourseForm()}
       </Modal>
 
       {/* Edit modal */}
       <Modal open={!!editCourse} onClose={() => setEditCourse(null)} title={t("course.edit")}>
-        <CourseForm course={editCourse} />
+        {renderCourseForm(editCourse)}
       </Modal>
 
       {/* Delete confirm */}

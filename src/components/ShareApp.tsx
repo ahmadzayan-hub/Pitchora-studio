@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useT } from "@/lib/i18n/I18nProvider";
+import { useMediaQuery } from "@/lib/client-store";
 
 interface BeforeInstallPromptEvent extends Event {
   readonly platforms: string[];
@@ -38,8 +39,11 @@ interface Props {
 export default function ShareApp({ className }: Props) {
   const t = useT();
   const [installEvent, setInstallEvent] = useState<BeforeInstallPromptEvent | null>(null);
-  const [installed, setInstalled] = useState(false);
+  const [installedByEvent, setInstalledByEvent] = useState(false);
   const [copied, setCopied] = useState(false);
+  // Already installed (Chrome on Android / Edge on Windows): standalone display mode.
+  const standalone = useMediaQuery("(display-mode: standalone)");
+  const installed = installedByEvent || standalone;
 
   useEffect(() => {
     function onBeforeInstall(e: BeforeInstallPromptEvent) {
@@ -47,15 +51,11 @@ export default function ShareApp({ className }: Props) {
       setInstallEvent(e);
     }
     function onInstalled() {
-      setInstalled(true);
+      setInstalledByEvent(true);
       setInstallEvent(null);
     }
     window.addEventListener("beforeinstallprompt", onBeforeInstall);
     window.addEventListener("appinstalled", onInstalled);
-    // Detect already-installed state (Chrome on Android / Edge on Windows)
-    if (window.matchMedia("(display-mode: standalone)").matches) {
-      setInstalled(true);
-    }
     return () => {
       window.removeEventListener("beforeinstallprompt", onBeforeInstall);
       window.removeEventListener("appinstalled", onInstalled);
@@ -66,7 +66,7 @@ export default function ShareApp({ className }: Props) {
     if (!installEvent) return;
     await installEvent.prompt();
     const choice = await installEvent.userChoice;
-    if (choice.outcome === "accepted") setInstalled(true);
+    if (choice.outcome === "accepted") setInstalledByEvent(true);
     setInstallEvent(null);
   }
 

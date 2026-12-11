@@ -2,8 +2,9 @@
 
 import { useState, useEffect, useMemo } from "react";
 import { useI18n } from "@/lib/i18n/I18nProvider";
-import { loadHistory, toggleBookmark, removeHistoryEntry, clearUnstarred } from "@/lib/local-history";
+import { useLocalHistory, toggleBookmark, removeHistoryEntry, clearUnstarred } from "@/lib/local-history";
 import type { LocalHistoryEntry } from "@/lib/local-history";
+import { hardNavigate } from "@/lib/client-store";
 
 const CATEGORIES_EN = [
   "All", "Coding", "Writing", "Research", "Analysis", "Planning",
@@ -28,16 +29,13 @@ const INTENT_TO_CAT_AR: Record<string, string> = {
 export default function LibraryPage() {
   const { locale } = useI18n();
   const ar = locale === "ar";
-  const [entries, setEntries] = useState<LocalHistoryEntry[]>([]);
+  // Follows localStorage: empty on the server and during hydration, then the saved list.
+  const entries = useLocalHistory();
   const [search, setSearch] = useState("");
   const [cat, setCat] = useState("All");
   const [tab, setTab] = useState<"all" | "starred">("all");
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
-
-  useEffect(() => {
-    setEntries(loadHistory());
-  }, []);
 
   const cats = ar ? CATEGORIES_AR : CATEGORIES_EN;
 
@@ -62,12 +60,10 @@ export default function LibraryPage() {
 
   function star(id: string) {
     toggleBookmark(id);
-    setEntries(loadHistory());
   }
 
   function remove(id: string) {
     removeHistoryEntry(id);
-    setEntries(loadHistory());
   }
 
   async function copy(text: string, id: string) {
@@ -82,8 +78,7 @@ export default function LibraryPage() {
     if (typeof window !== "undefined") {
       sessionStorage.setItem("po_starter", JSON.stringify({ text: raw, model: "chatgpt" }));
       // Intentional full navigation: the starter text is handed over via sessionStorage.
-      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-      window.location.href = "/workspace";
+      hardNavigate("/workspace");
     }
   }
 
@@ -133,7 +128,7 @@ export default function LibraryPage() {
               </button>
             ))}
             <button
-              onClick={() => { clearUnstarred(); setEntries(loadHistory()); }}
+              onClick={() => { clearUnstarred(); }}
               className="px-3 py-2 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-rose-600 hover:border-rose-200 transition-all"
             >
               {ar ? "مسح غير المنجّمة" : "Clear unstarred"}

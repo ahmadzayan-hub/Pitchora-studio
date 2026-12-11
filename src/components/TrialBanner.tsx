@@ -1,27 +1,23 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useT } from "@/lib/i18n/I18nProvider";
+import { setLocalStorageItem, useLocalStorageItem } from "@/lib/client-store";
 import { CONTACT_EMAIL, CONTACT_MAILTO } from "@/lib/contact";
 
 const KEY = "po_trial_banner_dismissed_v1";
 
 export default function TrialBanner() {
   const t = useT();
-  const [hidden, setHidden] = useState(true); // start hidden until we read storage
-
-  useEffect(() => {
-    try {
-      const v = localStorage.getItem(KEY);
-      setHidden(v === "1");
-    } catch {
-      setHidden(false);
-    }
-  }, []);
+  // Hidden on the server and during hydration (no flash); shown when storage
+  // is unavailable. `dismissed` covers the case where the write fails.
+  const stored = useLocalStorageItem(KEY, "1", "0");
+  const [dismissed, setDismissed] = useState(false);
+  const hidden = dismissed || stored === "1";
 
   function dismiss() {
-    try { localStorage.setItem(KEY, "1"); } catch { /* ignore */ }
-    setHidden(true);
+    setLocalStorageItem(KEY, "1");
+    setDismissed(true);
   }
 
   if (hidden) return null;

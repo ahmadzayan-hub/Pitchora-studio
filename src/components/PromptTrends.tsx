@@ -1,5 +1,6 @@
 "use client";
 
+import { hardNavigate } from "@/lib/client-store";
 import { useEffect, useState, useCallback } from "react";
 import { useT } from "@/lib/i18n/I18nProvider";
 import { loadHistory } from "@/lib/local-history";
@@ -80,7 +81,11 @@ function useTrends(locale: string) {
     }
   }, [locale]);
 
-  useEffect(() => { fetchTrends(); }, [fetchTrends]);
+  // The first fetch is deferred one tick so no state is set synchronously in the effect body.
+  useEffect(() => {
+    const id = setTimeout(fetchTrends, 0);
+    return () => clearTimeout(id);
+  }, [fetchTrends]);
 
   return { trends, date, loading, error, refetch: fetchTrends };
 }
@@ -102,8 +107,7 @@ export default function PromptTrends({ locale = "en" }: PromptTrendsProps) {
         JSON.stringify({ text: trend.prompt, model: "chatgpt" as TargetModel })
       );
       // Intentional full navigation: the starter text is handed over via sessionStorage.
-      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-      window.location.href = "/workspace";
+      hardNavigate("/workspace");
     }
   }
 

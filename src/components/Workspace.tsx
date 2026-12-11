@@ -110,6 +110,14 @@ export default function Workspace() {
 
   // Hydrate a starter dropped from /templates, restore an auto-saved draft,
   // and rehydrate the local history list.
+  //
+  // This is a one-shot seed of editable state that also CONSUMES the
+  // sessionStorage handoff (it removes the stash), so it is not a mirror of
+  // external state and useSyncExternalStore does not fit. Reading storage in a
+  // state initialiser would render different HTML on the server and client, and
+  // splitting the component to gate on hydration would change the server-
+  // rendered first paint. The setState calls below are therefore deliberate.
+  /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     if (typeof window === "undefined") return;
     const stash = sessionStorage.getItem("po_starter");
@@ -131,6 +139,7 @@ export default function Workspace() {
     }
     setHistory(loadHistory());
   }, []);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   // Auto-save the in-progress draft (debounced so we don't thrash localStorage)
   useEffect(() => {

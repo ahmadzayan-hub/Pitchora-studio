@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useStoreSnapshot } from "@/lib/client-store";
 import { Download, Smartphone, Check, ChevronRight } from "lucide-react";
 import { useI18n } from "@/lib/presentiq/i18n/context";
 
@@ -29,27 +30,30 @@ type InstallPromptEvent = Event & {
 export function InstallApp() {
   const { lang } = useI18n();
   const [deferred, setDeferred] = useState<InstallPromptEvent | null>(null);
-  const [installed, setInstalled] = useState(false);
-  const [isIOS, setIsIOS] = useState(false);
+  const [installedByEvent, setInstalledByEvent] = useState(false);
+  // Browser facts, false on the server and during hydration, then the real value.
+  const isIOS = useStoreSnapshot<boolean>(
+    () => /iPad|iPhone|iPod/.test(navigator.userAgent) && !("MSStream" in window),
+    () => false
+  );
+  // Standalone (already-installed) mode across browsers.
+  const standalone = useStoreSnapshot<boolean>(
+    () =>
+      Boolean(window.matchMedia?.("(display-mode: standalone)").matches) ||
+      (window.navigator as Navigator & { standalone?: boolean }).standalone === true,
+    () => false
+  );
+  const installed = installedByEvent || standalone;
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-
-    const ua = navigator.userAgent;
-    setIsIOS(/iPad|iPhone|iPod/.test(ua) && !("MSStream" in window));
-
-    // Detect standalone (already-installed) mode across browsers.
-    const standalone =
-      window.matchMedia?.("(display-mode: standalone)").matches ||
-      (window.navigator as Navigator & { standalone?: boolean }).standalone === true;
-    if (standalone) setInstalled(true);
 
     const onBeforeInstall = (e: Event) => {
       e.preventDefault();
       setDeferred(e as InstallPromptEvent);
     };
     const onInstalled = () => {
-      setInstalled(true);
+      setInstalledByEvent(true);
       setDeferred(null);
     };
     window.addEventListener("beforeinstallprompt", onBeforeInstall);
@@ -71,7 +75,7 @@ export function InstallApp() {
     if (!deferred) return;
     await deferred.prompt();
     const choice = await deferred.userChoice;
-    if (choice.outcome === "accepted") setInstalled(true);
+    if (choice.outcome === "accepted") setInstalledByEvent(true);
     setDeferred(null);
   }, [deferred]);
 

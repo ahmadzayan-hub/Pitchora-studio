@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useI18n } from "@/lib/i18n/I18nProvider";
-import { loadHistory } from "@/lib/local-history";
+import { useLocalHistory } from "@/lib/local-history";
 import type { LocalHistoryEntry } from "@/lib/local-history";
 import { scorePrompt } from "@/lib/quality-score";
 
@@ -81,11 +81,8 @@ const MODEL_EMOJI: Record<string, string> = {
 export default function DashboardPage() {
   const { locale } = useI18n();
   const ar = locale === "ar";
-  const [history, setHistory] = useState<LocalHistoryEntry[]>([]);
-
-  useEffect(() => {
-    setHistory(loadHistory());
-  }, []);
+  // Follows localStorage: empty on the server and during hydration, then the saved list.
+  const history = useLocalHistory();
 
   const stats = useMemo(() => history.length ? computeStats(history) : null, [history]);
 
