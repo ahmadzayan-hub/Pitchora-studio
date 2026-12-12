@@ -61,7 +61,7 @@ curl http://localhost:3000/api/health
 # → { "status": "ok", "service": "prompt-orchestrator" }
 
 curl -X POST http://localhost:3000/api/extension/enhance \
-  -H "Authorization: Bearer dev-extension-key" \
+  -H "Authorization: Bearer $EXTENSION_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"raw_prompt":"write a tweet about coffee","target_model":"chatgpt"}'
 ```

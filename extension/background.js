@@ -1,7 +1,9 @@
 // Background service worker — handles network calls to the SaaS API.
 const DEFAULTS = {
   apiBase: "http://localhost:3000",
-  apiKey: "dev-extension-key"
+  apiKey: "" // No default key. The user must paste their own
+  // EXTENSION_API_KEY in the extension Options page; until then
+  // callEnhance() fails with a clear "not configured" error.
 };
 
 async function getConfig() {
@@ -14,6 +16,12 @@ async function getConfig() {
 
 async function callEnhance(payload) {
   const cfg = await getConfig();
+  if (!cfg.apiKey) {
+    throw new Error(
+      "Extension API key not configured: open the extension Options page " +
+      "and paste your EXTENSION_API_KEY."
+    );
+  }
   const res = await fetch(`${cfg.apiBase}/api/extension/enhance`, {
     method: "POST",
     headers: {
