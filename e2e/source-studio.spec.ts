@@ -85,7 +85,7 @@ test("editing an Arabic decimal in a reviewed scene does not certify its fractio
   await page.getByLabel("عنوان العرض", { exact: true }).fill("مراجعة الرقم");
   await page.getByLabel("أضف نص المصدر", { exact: true }).fill("السعر المعتمد ١٢٫٧٥ درهم.");
   await page.getByRole("button", { name: "بناء مسودة من المصادر", exact: true }).click();
-  const scene = page.getByLabel("المحتوى المرئي", { exact: true }).first();
+  const scene = page.getByLabel("المحتوى المرئي").first();
   const review = page.getByRole("checkbox").first();
   const pptx = page.getByRole("button", { name: "PPTX", exact: true });
   await expect(scene).toHaveValue("السعر المعتمد ١٢٫٧٥ درهم.");
