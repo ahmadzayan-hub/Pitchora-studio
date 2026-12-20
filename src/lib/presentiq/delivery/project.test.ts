@@ -21,6 +21,18 @@ describe("source studio delivery", () => {
     const p = reviewed(); p.scenes[0].text = "Savings 99%";
     expect(reviewProject(p).join(" ")).toContain("unsupported number");
   });
+  it("keeps Arabic and Persian decimals, separators and sign intact for export", async () => {
+    const p = composeProject("مراجعة الأرقام", "ar", [{ id: "locale", name: "fictional.txt", text: "التغير −١٬٢٣٤٫٥٠ درهم. القيمة الأخرى ۳٫۷۵ درهم." }]);
+    p.scenes.forEach(scene => { scene.reviewed = true; });
+    p.scenes[0].text = "التغير -1,234.50 درهم.";
+    p.scenes[1].text = "القيمة الأخرى 3.75 درهم.";
+    expect(reviewProject(p)).toEqual([]);
+    p.scenes[0].text = "التغير 50 درهم.";
+    expect(reviewProject(p).join(" ")).toContain("unsupported number");
+    await expect(deliveryPptx(p)).rejects.toThrow("unsupported number");
+    p.scenes[0].text = "التغير 1,234.50 درهم.";
+    expect(reviewProject(p).join(" ")).toContain("unsupported number");
+  });
   it("validates duration, duplicate identity and unknown project fields", () => {
     const p = reviewed(); p.scenes[0].seconds = Number.NaN;
     expect(DeliveryProjectSchema.safeParse(p).success).toBe(false);
