@@ -46,6 +46,12 @@ describe("source-led composition", () => {
     expect(reviewGrounding([{ ...slide, evidence_refs: ["other"] }], evidence)).not.toEqual([]);
     expect(reviewGrounding([{ ...slide, content_json: { kind: "bullets", bullets: ["Revenue increased by 48%"] } }], evidence)).toContain("Slide 2: number not present in cited source");
   });
+  it("compares Arabic decimal spellings without treating a fractional fragment as a sourced value", () => {
+    const loc = [{ ...evidence[0], claim: "المعدل ١٢٫٧٥." }];
+    const slide = extractiveSlides(brief, loc)[1];
+    expect(reviewGrounding([{ ...slide, content_json: { kind: "bullets", bullets: ["Rate 12.75."] } }], loc)).toEqual([]);
+    expect(reviewGrounding([{ ...slide, content_json: { kind: "bullets", bullets: ["Rate 75."] } }], loc)).toContain("Slide 2: number not present in cited source");
+  });
   it("marks source language preservation and omitted evidence honestly", () => {
     const result = extractiveBlueprint({ ...brief, language_mode: "bilingual" }, [...evidence, ...evidence, ...evidence]);
     expect(result.missing_data.join(" ")).toContain("translation is not generated");

@@ -1,5 +1,6 @@
 import type { EvidenceItem, Slide } from "../types";
 import type { ExtractedDoc } from "./extractors";
+import { numberTokens } from "./number-tokens";
 
 /** Offsets refer to the stored, normalized page text, never the original PDF byte stream. */
 export function sourceEvidence(doc: ExtractedDoc, projectId: string): Omit<EvidenceItem, "id">[] {
@@ -52,10 +53,8 @@ export function reviewGrounding(slides: Slide[], evidence: EvidenceItem[], allow
     const source = refs.map(id => byId.get(id)?.claim ?? "").join(" ");
     const text = [slide.title_en, slide.title_ar, slide.key_message_en, slide.key_message_ar,
       JSON.stringify(slide.content_json)].filter(Boolean).join(" ");
-    // Normalize Arabic digits; do not infer percentages, totals, deltas or unit conversions.
-    const numbers = (value: string) => (value.replace(/[٠-٩]/g, c => String(c.charCodeAt(0) - 0x660)).match(/-?\d+(?:[.,]\d+)*/g) ?? []);
-    const supported = new Set(numbers(source));
-    if (numbers(text).some(n => !supported.has(n))) findings.push(`Slide ${slide.slide_number}: number not present in cited source`);
+    const supported = new Set(numberTokens(source));
+    if (numberTokens(text).some(n => !supported.has(n))) findings.push(`Slide ${slide.slide_number}: number not present in cited source`);
   }
   return findings;
 }

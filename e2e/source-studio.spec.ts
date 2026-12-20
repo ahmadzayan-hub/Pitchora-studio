@@ -78,3 +78,24 @@ test("Arabic source remains editable and mobile-safe", async ({ page }) => {
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({ path: test.info().outputPath("source-studio-arabic.png"), fullPage: true });
 });
+
+test("editing an Arabic decimal in a reviewed scene does not certify its fractional fragment", async ({ page }) => {
+  await page.goto("/presentiq/source-studio");
+  await page.getByRole("button", { name: /العربية/ }).click();
+  await page.getByLabel("عنوان العرض", { exact: true }).fill("مراجعة الرقم");
+  await page.getByLabel("أضف نص المصدر", { exact: true }).fill("السعر المعتمد ١٢٫٧٥ درهم.");
+  await page.getByRole("button", { name: "بناء مسودة من المصادر", exact: true }).click();
+  const scene = page.getByLabel("المحتوى المرئي", { exact: true }).first();
+  const review = page.getByRole("checkbox").first();
+  const pptx = page.getByRole("button", { name: "PPTX", exact: true });
+  await expect(scene).toHaveValue("السعر المعتمد ١٢٫٧٥ درهم.");
+  await review.check();
+  await expect(pptx).toBeEnabled();
+  await scene.fill("السعر المعتمد ٧٥ درهم.");
+  await expect(review).not.toBeChecked();
+  await review.check();
+  await expect(pptx).toBeDisabled();
+  await scene.fill("السعر المعتمد 12.75 درهم.");
+  await review.check();
+  await expect(pptx).toBeEnabled();
+});

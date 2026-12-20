@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { EvidenceItem, Slide } from "../types";
 import { extractiveSlides } from "../ai/extractive";
 import { sourceEvidence } from "../evidence/source-ledger";
+import { numberTokens } from "../evidence/number-tokens";
 
 const xmlText = () => z.string().regex(/^[^\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]*$/u, "Unsupported control character in text");
 export const SourceSchema = z.object({ id: xmlText().min(1).max(80), name: xmlText().min(1).max(200), text: xmlText().min(8).max(100_000), pages: z.array(z.object({ number: z.number().int().min(1).max(200), text: xmlText().max(100_000) }).strict()).max(200).optional() }).strict();
@@ -36,9 +37,8 @@ export function reviewProject(project: DeliveryProject): string[] {
     if (!e) issues.push(`Scene ${index + 1}: missing source`);
     if (!scene.reviewed) issues.push(`Scene ${index + 1}: human review required`);
     // Edited interpretation is allowed after explicit review, but unsupported numbers are not.
-    const numbers = (text: string) => text.replace(/[٠-٩]/g, c => String(c.charCodeAt(0) - 0x660)).match(/-?\d+(?:[.,]\d+)*/g) ?? [];
-    const supported = new Set(numbers(e?.claim ?? ""));
-    if (numbers(`${scene.title} ${scene.text}`).some(n => !supported.has(n))) issues.push(`Scene ${index + 1}: unsupported number`);
+    const supported = new Set(numberTokens(e?.claim ?? ""));
+    if (numberTokens(`${scene.title} ${scene.text}`).some(n => !supported.has(n))) issues.push(`Scene ${index + 1}: unsupported number`);
     return issues;
   });
 }
